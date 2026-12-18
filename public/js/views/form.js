@@ -1,6 +1,7 @@
 import { AMORT_OPTIONS, RECURRENCE_OPTIONS, NATURE_OPTIONS, TYPE_OPTIONS, DEDUCTION_DEFAULTS, DEFAULT_CATEGORY, CURRENCIES } from "../constants.js";
 import { expenseCategories, incomeCategories } from "../catalog.js";
 import { escapeHtml, formatCurrency, todayISO } from "../utils.js";
+import { eurAtOriginalRate } from "../models.js";
 
 let _acDebounce = null, _acController = null;
 async function fetchSuggestions(q) {
@@ -50,6 +51,9 @@ export function showExpenseForm(overlay, expense, onSubmit) {
     el.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => onSel(b.dataset.val)));
   }
 
+  // Ricorrenza e ammortamento sono alternativi: con una ricorrenza l'ammortamento non si applica
+  function isRecurSel() { return customRecurOpen || selRecur !== "Nessuna"; }
+  function syncAm() { overlay.querySelector("#am-field")?.classList.toggle("hidden", isRecurSel()); }
   function preview() {
     const amt = parseFloat(overlay.querySelector("#f-amount")?.value || 0);
     const el = overlay.querySelector("#f-preview");
@@ -57,7 +61,7 @@ export function showExpenseForm(overlay, expense, onSubmit) {
     const parts = [];
     const amVal = customAmOpen ? (parseInt(overlay.querySelector("#f-am-custom")?.value) || 1) : selAm;
     const recurVal = customRecurOpen ? `Ogni ${customRecurMonths} mesi` : selRecur;
-    if (amt && amVal > 1) parts.push(`${formatCurrency(amt / amVal)}/mese × ${amVal} mesi`);
+    if (amt && amVal > 1 && !isRecurSel()) parts.push(`${formatCurrency(amt / amVal)}/mese × ${amVal} mesi`);
     if (amt && recurVal === "Giornaliera") parts.push(`${formatCurrency(amt * 30)}/mese`);
     else if (amt && recurVal === "Mensile") parts.push(`${formatCurrency(amt)}/mese`);
     else if (amt && recurVal === "Trimestrale") parts.push(`${formatCurrency(amt / 3)}/mese`);
@@ -98,6 +102,7 @@ export function showExpenseForm(overlay, expense, onSubmit) {
       preview();
     });
     chips("f-nature", NATURE_OPTIONS, selNature, v => { selNature = v; renderChips(); });
+    syncAm();
     preview();
   }
 
@@ -150,7 +155,7 @@ export function showExpenseForm(overlay, expense, onSubmit) {
         </div>
 
         <div id="expense-only" class="${selType === "entrata" ? "hidden" : ""}">
-          <div class="field">
+          <div class="field" id="am-field">
             <label class="field-label">Ammortamento</label>
             <div class="chips" id="f-am"></div>
             <div id="custom-am-box" class="${customAmOpen ? "" : "hidden"}" style="margin-top:10px">
@@ -303,16 +308,22 @@ export function showExpenseForm(overlay, expense, onSubmit) {
     const location = overlay.querySelector("#f-location")?.value.trim() || "";
     if ((selType !== "entrata" && !name) || !amount || amount <= 0) { overlay.querySelector(!amount ? "#f-amount" : "#f-name").focus(); return; }
 
-    const amFinal = selType === "entrata" ? 1 : (customAmOpen ? Math.max(1, parseInt(overlay.querySelector("#f-am-custom").value) || 1) : selAm);
+    const amFinal = (selType === "entrata" || isRecurSel()) ? 1 : (customAmOpen ? Math.max(1, parseInt(overlay.querySelector("#f-am-custom").value) || 1) : selAm);
     let recurFinal = selRecur;
     if (customRecurOpen) { const n = Math.max(1, parseInt(overlay.querySelector("#f-recur-custom").value) || 1); recurFinal = `Ogni ${n} mesi`; }
 
+    // Modificando un movimento in valuta estera (stessa valuta) si mantiene il cambio storico:
+    // senza questo il server riconvertirebbe al cambio di oggi anche per una semplice correzione della nota.
+    const eur = (isEdit && selCurrency && selCurrency !== "EUR" && selCurrency === expense.currency) ? eurAtOriginalRate(expense, amount) : null;
+
     onSubmit({
-      type: selType, name: name || (selType === "entrata" ? selCat : name), amount, date, cat: selCat,
+      // Descrizione vuota per un'entrata: la decide il server ("Entrata"), non la categoria
+      type: selType, name, amount, date, cat: selCat,
       am: amFinal, recur: recurFinal,
       nature: selType === "entrata" ? "variabile" : selNature,
       note, location,
       currency: selCurrency || "EUR",
+      ...(eur ? { eurAmount: eur } : {}),
       detraibile: selType === "entrata" ? false : detraibile,
       detrazionePct: (selType === "entrata" || !detraibile) ? 0 : detrazionePct,
       utilizzi: selType === "entrata" ? 0 : utilizzi,

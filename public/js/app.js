@@ -1,4 +1,5 @@
 import { store } from "./store.js";
+import { eurAtOriginalRate } from "./models.js";
 import { setCategories } from "./catalog.js";
 import { renderHome } from "./views/home.js";
 import { renderList } from "./views/list.js";
@@ -149,33 +150,37 @@ class App {
   openAddForm() {
     showExpenseForm(this.formOverlay, null, async d => {
       if (!d) return;
-      await store.add(d);
-      const { data } = await store.getAll();
-      this.expenses = data;
-      this.toast(d.type === "entrata" ? "Entrata registrata" : "Spesa registrata");
-      this.render();
+      await this._save(() => store.add(d), d.type === "entrata" ? "Entrata registrata" : "Spesa registrata");
     });
   }
   openEditForm(id) {
     const exp = this.expenses.find(e => e.id === id);
     if (!exp) return;
     showExpenseForm(this.formOverlay, exp, async d => {
-      if (d === null) { await store.delete(id); this.toast("Movimento eliminato"); }
-      else { await store.update(id, d); this.toast("Movimento aggiornato"); }
-      const { data } = await store.getAll();
-      this.expenses = data;
-      this.render();
+      if (d === null) await this._save(() => store.delete(id), "Movimento eliminato");
+      else await this._save(() => store.update(id, d), "Movimento aggiornato");
     });
+  }
+  /**
+   * Esegue un salvataggio e, solo se è andato a buon fine, ricarica e conferma.
+   * Se il server RIFIUTA l'operazione (dati o configurazione sbagliati) mostra il motivo vero
+   * invece di un falso "salvato": lo store non la mette in coda, perché riprovare non servirebbe.
+   * @param {() => Promise<any>} action @param {string} okMsg @returns {Promise<boolean>}
+   */
+  async _save(action, okMsg) {
+    try { await action(); }
+    catch (e) { this.toast(e?.message || "Operazione non riuscita"); return false; }
+    const { data } = await store.getAll();
+    this.expenses = data;
+    if (okMsg) this.toast(okMsg);
+    this.render();
+    return true;
   }
   async deleteExpense(id) {
     const exp = this.expenses.find(e => e.id === id);
     if (!exp) return;
     if (!confirm(`Eliminare "${exp.name}"?`)) return;
-    await store.delete(id);
-    this.toast("Movimento eliminato");
-    const { data } = await store.getAll();
-    this.expenses = data;
-    this.render();
+    await this._save(() => store.delete(id), "Movimento eliminato");
   }
   async quickEditAmount(id) {
     const exp = this.expenses.find(e => e.id === id);
@@ -187,11 +192,9 @@ class App {
     if (input === null) return;
     const val = parseFloat(String(input).replace(",", "."));
     if (isNaN(val) || val <= 0) { this.toast("Importo non valido"); return; }
-    await store.update(id, { ...exp, amount: val, currency: exp.currency || "EUR" });
-    const { data } = await store.getAll();
-    this.expenses = data;
-    this.toast("Importo aggiornato");
-    this.render();
+    // In valuta estera si mantiene il cambio storico del movimento (non quello di oggi)
+    const eur = foreign ? eurAtOriginalRate(exp, val) : null;
+    await this._save(() => store.update(id, { ...exp, amount: val, currency: exp.currency || "EUR", ...(eur ? { eurAmount: eur } : {}) }), "Importo aggiornato");
   }
   openCloneForm(id) {
     const exp = this.expenses.find(e => e.id === id);
@@ -200,11 +203,7 @@ class App {
     const prefill = { ...exp, id: undefined, name: exp.name, date: this._ds() };
     showExpenseForm(this.formOverlay, prefill, async d => {
       if (!d) return;
-      await store.add(d);
-      const { data } = await store.getAll();
-      this.expenses = data;
-      this.toast("Movimento clonato");
-      this.render();
+      await this._save(() => store.add(d), "Movimento clonato");
     });
   }
   async forceSync() {

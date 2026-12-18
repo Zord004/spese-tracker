@@ -21,6 +21,7 @@
  * @property {number} [utilizzi]
  * @property {string} [currency]        Valuta d'inserimento (default "EUR")
  * @property {number|null} [originalAmount] Importo nella valuta originale
+ * @property {number} [eurAmount]      Solo in invio: importo in EUR già noto (cambio storico), il server non lo rifà
  * @property {boolean} [_pending]       Creato offline, in attesa di sincronizzazione
  */
 

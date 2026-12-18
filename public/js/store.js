@@ -90,7 +90,7 @@ class ExpenseStore {
     this._syncing = true;
     try {
       const queue = await this._getPending(); if (!queue.length) return 0;
-      let synced = 0; const remaining = [];
+      let synced = 0; const remaining = []; const dropped = [];
       const pause = (ms) => new Promise(r => setTimeout(r, ms));
       for (let i = 0; i < queue.length; i++) {
         const op = queue[i];
@@ -98,11 +98,13 @@ class ExpenseStore {
           if (op.type === "add") { await this._api("", { method: "POST", body: JSON.stringify(op.data) }); synced++; }
           else if (op.type === "update") { await this._api(`/${op.id}`, { method: "PUT", body: JSON.stringify(op.data) }); synced++; }
           else if (op.type === "delete") { await this._api(`/${op.id}`, { method: "DELETE" }); synced++; }
-        } catch { remaining.push(op); }
+        } catch (e) { if (this._isRejection(e)) dropped.push(e.message); else remaining.push(op); }
         // Pacing: ~350ms tra un'operazione e l'altra, sotto il limite di 3 req/s di Notion
         if (i < queue.length - 1) await pause(350);
       }
-      await this._setPending(remaining); return synced;
+      await this._setPending(remaining);
+      this._dropped = dropped; if (dropped.length) console.warn(`${dropped.length} operazioni rifiutate dal server e scartate:`, dropped);
+      return synced;
     } finally { this._syncing = false; }
   }
 
@@ -123,7 +125,23 @@ class ExpenseStore {
     return geo;
   }
 
-  async _api(p, o = {}) { const r = await fetch(`/api/expenses${p}`, { headers: { "Content-Type": "application/json" }, ...o }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }
+  async _api(p, o = {}) {
+    const r = await fetch(`/api/expenses${p}`, { headers: { "Content-Type": "application/json" }, ...o });
+    if (!r.ok) {
+      let msg = `HTTP ${r.status}`;
+      try { const j = await r.json(); if (j?.error) msg = j.error; } catch {}
+      throw Object.assign(new Error(msg), { status: r.status });
+    }
+    return r.json();
+  }
+  /** Rifiuto definitivo del server (dati o configurazione sbagliati): riprovare non serve, quindi NON si mette in coda. */
+  _isRejection(e) { return typeof e?.status === "number" && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429; }
+  /** Aggiornamento locale (offline). Con una valuta estera `u.amount` è nella valuta scelta, NON in EUR. */
+  _localPatch(u) {
+    const { eurAmount, ...rest } = u;
+    if (u.currency && u.currency !== "EUR") { rest.originalAmount = u.amount; if (eurAmount > 0) rest.amount = eurAmount; else delete rest.amount; }
+    return rest;   // senza cambio noto resta l'importo EUR precedente fino alla sincronizzazione
+  }
 
   /** Legge da Notion; in caso di errore ripiega sulla cache locale.
    * @returns {Promise<{data: Expense[], source: string, syncedPending: number}>} */
@@ -141,7 +159,9 @@ class ExpenseStore {
     this._emit({ syncing: true, error: null });
     try { const r = await this._api("", { method: "POST", body: JSON.stringify(exp) });
       if (r.ok) { const all = await this._api(""); if (all.ok) await this._setCache(all.data); this._emit({ syncing: false, error: null, source: "notion" }); return { data: r.data }; } throw new Error();
-    } catch (e) { const ts = Date.now(); await this._addPending({ type: "add", data: exp, ts }); const c = await this._getCache();
+    } catch (e) {
+      if (this._isRejection(e)) { this._emit({ syncing: false, error: e.message, source: "cache" }); throw e; }
+      const ts = Date.now(); await this._addPending({ type: "add", data: exp, ts }); const c = await this._getCache();
       const local = { ...exp, id: `pending_${ts}`, _pending: true }; c.unshift(local); await this._setCache(c);
       this._emit({ syncing: false, error: e.message, source: "cache" }); return { data: local }; }
   }
@@ -151,6 +171,7 @@ class ExpenseStore {
     this._emit({ syncing: true, error: null });
     try { await this._api(`/${id}`, { method: "PUT", body: JSON.stringify(u) }); const all = await this._api(""); if (all.ok) await this._setCache(all.data); this._emit({ syncing: false, error: null, source: "notion" });
     } catch (e) {
+      if (!id.startsWith("pending_") && this._isRejection(e)) { this._emit({ syncing: false, error: e.message, source: "cache" }); throw e; }
       if (id.startsWith("pending_")) {
         // Elemento non ancora sincronizzato: aggiorno i dati dell'operazione 'add' in coda,
         // così al sync viene creato con i valori corretti (invece di perdere la modifica).
@@ -158,13 +179,14 @@ class ExpenseStore {
         const q = await this._getPending(); const op = q.find(o => o.type === "add" && o.ts === ts);
         if (op) { op.data = { ...op.data, ...u }; await this._setPending(q); }
       } else await this._addPending({ type: "update", id, data: u, ts: Date.now() });
-      await this._setCache((await this._getCache()).map(x => x.id === id ? { ...x, ...u } : x)); this._emit({ syncing: false, error: e.message, source: "cache" }); }
+      await this._setCache((await this._getCache()).map(x => x.id === id ? { ...x, ...this._localPatch(u) } : x)); this._emit({ syncing: false, error: e.message, source: "cache" }); }
   }
   /** @param {string} id */
   async delete(id) {
     this._emit({ syncing: true, error: null });
     try { await this._api(`/${id}`, { method: "DELETE" }); const all = await this._api(""); if (all.ok) await this._setCache(all.data); this._emit({ syncing: false, error: null, source: "notion" });
     } catch (e) {
+      if (!id.startsWith("pending_") && this._isRejection(e)) { this._emit({ syncing: false, error: e.message, source: "cache" }); throw e; }
       if (id.startsWith("pending_")) {
         // Non ancora sincronizzato: rimuovo l'operazione 'add' dalla coda, così non verrà creato.
         const ts = Number(id.slice("pending_".length));
@@ -189,6 +211,9 @@ class ExpenseStore {
     let ts = Date.now();
     for (const item of d) {
       const { id, _pending, originalAmount, ...clean } = item || {};   // scarta id/flag locali
+      // Valuta estera: nel backup `amount` è già in EUR. Si manda l'importo ORIGINALE più l'EUR noto,
+      // così il server non converte due volte né rifà il cambio a quello di oggi.
+      if (clean.currency && clean.currency !== "EUR" && Number(originalAmount) > 0) { clean.eurAmount = clean.amount; clean.amount = Number(originalAmount); }
       if (!clean.name && clean.type !== "entrata") continue;           // salta righe evidentemente vuote
       q.push({ type: "add", data: clean, ts: ts++ });
     }

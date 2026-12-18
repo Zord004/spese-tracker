@@ -93,7 +93,7 @@ export function renderHome(container, expenses, { onEditExpense, onDelete, onClo
       <div class="sub">${deltaHtml}</div>
       ${budgetBar}
       <div class="ledger-3">
-        <div class="cell"><div class="lbl">Ammortizz.</div><div class="val tnum">${formatCurrency(amort)}</div></div>
+        <div class="cell"><div class="lbl">Spese e rate</div><div class="val tnum">${formatCurrency(amort)}</div></div>
         <div class="cell"><div class="lbl">Ricorrenti</div><div class="val tnum">${formatCurrency(recur)}</div></div>
         ${thirdCell}
       </div>
@@ -113,7 +113,7 @@ export function renderHome(container, expenses, { onEditExpense, onDelete, onClo
           </div>
           <div class="side">
             ${income > 0 ? `<div>Fissa <b class="tnum">${formatCurrency(income)}</b></div>` : ""}
-            ${incomeMonth > 0 ? `<div>Occasionali <b class="tnum">${formatCurrency(incomeMonth)}</b></div>` : ""}
+            ${incomeMonth > 0 ? `<div>Registrate <b class="tnum">${formatCurrency(incomeMonth)}</b></div>` : ""}
           </div>
         </div>
       </div>

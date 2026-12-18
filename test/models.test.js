@@ -7,7 +7,7 @@ import {
   costPerUse, taxReport, amortizationTimeline, activeAmortizations,
   monthlySpendingTrend, monthComparison, averageMonthlySpending, topExpenses,
   locationBreakdown, variableSpentThisMonth, balanceProjection, savingsRateTrend, categoryBudgetStatus,
-  monthlyChargeFor, monthTotal, monthlyIncomeChargeFor, forecastMonth, simulateExpense,
+  monthlyChargeFor, monthTotal, monthlyIncomeChargeFor, forecastMonth, simulateExpense, eurAtOriginalRate,
 } from "../public/js/models.js";
 import { currentMonthKey, currentYear } from "../public/js/utils.js";
 
@@ -155,8 +155,8 @@ describe("fixedVsVariable e savingsRate", () => {
   test("savings rate su reddito nullo è zero, non infinito", () => {
     assert.equal(savingsRate(0, 500), 0);
   });
-  test("savings rate non scende sotto zero", () => {
-    assert.equal(savingsRate(1000, 1500), 0);
+  test("un mese in perdita mostra il tasso negativo, non 0%", () => {
+    assert.equal(savingsRate(1000, 1500), -50);
   });
   test("calcola la percentuale risparmiata", () => {
     assert.equal(savingsRate(2000, 500), 75);
@@ -477,9 +477,12 @@ describe("savingsRateTrend", () => {
     const t = savingsRateTrend([spesa({ amount: 100, date: dateInMonth(0) })], 0, 3);
     assert.equal(t[2].rate, null);
   });
-  test("il tasso resta nell'intervallo 0-100", () => {
+  test("il tasso non supera mai 100 e un mese in perdita risulta negativo", () => {
     const t = savingsRateTrend([entrata({ amount: 1000, date: dateInMonth(0, 1) }), spesa({ amount: 5000, date: dateInMonth(0, 2) })], 0, 2);
-    assert.ok(t[1].rate >= 0 && t[1].rate <= 100);
+    assert.ok(t[1].rate <= 100);
+    assert.equal(t[1].rate, -400);   // (1000 - 5000) / 1000 × 100
+    const ok = savingsRateTrend([entrata({ amount: 1000, date: dateInMonth(0, 1) })], 0, 1);
+    assert.equal(ok[0].rate, 100);
   });
 });
 
@@ -635,4 +638,56 @@ describe("simulateExpense", () => {
     const sim = simulateExpense(data, { amount: 500 }, ctx({ fixedIncome: 2000 }));
     assert.equal(sim.avgSaving, 1000); assert.equal(sim.monthsToRecover, 0.5);
   });
+});
+
+
+// ── Correzioni da revisione: conteggi ──
+describe("ricorrenze future ed entrate", () => {
+  test("un'entrata ricorrente che inizia il mese prossimo non conta nel mese corrente", () => {
+    assert.equal(totalIncomeThisMonth([entrata({ amount: 2000, recur: "Mensile", date: dateInMonth(1, 10) })]), 0);
+  });
+  test("un'entrata ricorrente già iniziata conta, la una tantum solo nel suo mese", () => {
+    const data = [entrata({ amount: 2000, recur: "Mensile", date: dateInMonth(-3, 10) }), entrata({ amount: 300, date: dateInMonth(0, 5) }), entrata({ amount: 999, date: dateInMonth(-1, 5) })];
+    assert.equal(totalIncomeThisMonth(data), 2300);
+  });
+  test("una spesa ricorrente futura non entra nel totale delle ricorrenti", () => {
+    assert.equal(totalRecurringMonthly([spesa({ amount: 50, recur: "Mensile", date: dateInMonth(1, 10), nature: "fisso" })]), 0);
+  });
+  test("le celle di Home sommano alla spesa del mese anche con una ricorrente futura", () => {
+    const data = [
+      spesa({ amount: 700, recur: "Mensile", date: dateInMonth(-4, 1), nature: "fisso" }),
+      spesa({ amount: 50, recur: "Mensile", date: dateInMonth(1, 10), nature: "fisso" }),   // futura: esclusa ovunque
+      spesa({ amount: 80, date: dateInMonth(0, 5) }),
+      spesa({ amount: 1200, am: 12, date: dateInMonth(-2, 1) }),
+    ];
+    assert.equal(totalAmortizedThisMonth(data) + totalRecurringMonthly(data), monthTotal(data, currentMonthKey()));
+  });
+});
+
+describe("ricorrente + ammortamento sullo stesso movimento", () => {
+  // 1200 annuale con am=6: ricorrenza → 100/mese; l'ammortamento (200/mese) non deve comparire altrove
+  const e = spesa({ amount: 1200, recur: "Annuale", am: 6, date: dateInMonth(-1, 1), nature: "fisso" });
+  test("vale la regola della ricorrenza nel totale del mese", () => {
+    assert.equal(monthTotal([e], currentMonthKey()), 100);
+  });
+  test("la scheda Ammortamenti non lo conta con un'altra quota", () => {
+    assert.deepEqual(amortizationTimeline([e]), []);
+    assert.equal(activeAmortizations([e]).length, 0);
+  });
+  test("un acquisto solo ammortizzato continua a comparire nelle Ammortamenti", () => {
+    const p = spesa({ amount: 1200, am: 6, date: dateInMonth(-1, 1) });
+    assert.equal(activeAmortizations([p]).length, 1);
+    assert.equal(amortizationTimeline([p]).length, 6);
+  });
+});
+
+describe("eurAtOriginalRate (cambio storico in modifica)", () => {
+  /** @type {import("../public/js/types.js").Expense} */
+  const usd = { type: "spesa", name: "x", amount: 92, currency: "USD", originalAmount: 100, date: "2026-01-01", cat: "Altro" };
+  test("stesso importo → stesso EUR (il cambio non viene rifatto)", () => assert.equal(eurAtOriginalRate(usd, 100), 92));
+  test("nuovo importo → stesso cambio storico", () => assert.equal(eurAtOriginalRate(usd, 150), 138));
+  test("in EUR non serve", () => assert.equal(eurAtOriginalRate({ ...usd, currency: "EUR" }, 100), null));
+  test("senza importo originale non si inventa nulla", () => assert.equal(eurAtOriginalRate({ ...usd, originalAmount: undefined }, 100), null));
+  test("un movimento non ancora sincronizzato lo converte il server", () => assert.equal(eurAtOriginalRate({ ...usd, _pending: true }, 100), null));
+  test("importo nuovo non valido", () => { assert.equal(eurAtOriginalRate(usd, 0), null); assert.equal(eurAtOriginalRate(usd, NaN), null); });
 });

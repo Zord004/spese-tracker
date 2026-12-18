@@ -171,7 +171,7 @@ function renderTrend(el, expenses, callbacks) {
     </div>
 
     ${hasSR ? `
-      <div class="pad"><div class="sec-head"><span class="sec-title">Tasso di risparmio · ultimi 6 mesi</span>${infoBtn("Per ogni mese, la percentuale di reddito non spesa. Verde = stai risparmiando bene, rosso = poco. Richiede l'entrata mensile impostata in Altro.")}</div></div>
+      <div class="pad"><div class="sec-head"><span class="sec-title">Tasso di risparmio · ultimi 6 mesi</span>${infoBtn("Per ogni mese, la percentuale di reddito non spesa. Verde = stai risparmiando bene, rosso = poco; un valore negativo significa che quel mese hai speso più di quanto hai incassato. Richiede l'entrata mensile impostata in Altro.")}</div></div>
       <div class="card pad-card">
         <div class="bars">
           ${srTrend.map(s => {

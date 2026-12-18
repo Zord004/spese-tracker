@@ -7,6 +7,8 @@ import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 import { createRequire } from "module";
 import { readFileSync } from "fs";
+import { safeWrite as safeWriteCore, MissingColumnError } from "./safe-write.js";
+import { applyCurrency as applyCurrencyCore, RateUnavailableError } from "./currency.js";
 
 const require = createRequire(import.meta.url);
 const { version: APP_VERSION } = require("../package.json");
@@ -132,6 +134,7 @@ async function loadSchema() {
   try {
     const db = await notion.databases.retrieve({ database_id: DATABASE_ID });
     const props = /** @type {Record<string, any>} */ (db.properties || {});
+    if (!props["Tipo"]) console.warn("  ⚠️  Manca la colonna «Tipo» (Select: Spesa / Entrata) su Notion: le entrate non si possono registrare e verrebbero lette come spese.");
     const prop = props["Categoria"];
     // Verifica esplicita del tipo: se "Categoria" non fosse più un select,
     // meglio accorgersene qui che ritrovarsi una lista vuota senza spiegazione.
@@ -200,21 +203,17 @@ function validate(b) {
   let utilizzi = parseInt(b.utilizzi) || 0;
   if (utilizzi < 0) utilizzi = 0;
   const currency = CURRENCIES.includes(b.currency) ? b.currency : "EUR";
+  // Importo in EUR già noto (cambio storico): solo se è un numero ragionevole
+  const eurRaw = Number(b.eurAmount);
+  const eurAmount = Number.isFinite(eurRaw) && eurRaw > 0 && eurRaw <= 999999999 ? Math.round(eurRaw * 100) / 100 : undefined;
+  // Una ricorrenza non si ammortizza: i due concetti sono alternativi (vale la ricorrenza)
+  const amFinal = recur === "Nessuna" ? am : 1;
   if (err.length) return { valid: false, error: err.join("; ") };
-  return { valid: true, data: { type, name, amount: Math.round(amount*100)/100, date, cat, am, recur, nature, note, location, detraibile, detrazionePct, utilizzi, currency } };
+  return { valid: true, data: { type, name, amount: Math.round(amount*100)/100, date, cat, am: amFinal, recur, nature, note, location, detraibile, detrazionePct, utilizzi, currency, eurAmount } };
 }
 function isId(id){return /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(id)}
 
-// Converte l'importo in EUR se la valuta è diversa. `amount` in ingresso è
-// l'importo nella valuta scelta; in uscita `amount` è in EUR e `originalAmount`
-// conserva il valore originale.
-async function applyCurrency(data) {
-  const entered = data.amount;
-  if (!data.currency || data.currency === "EUR") { data.originalAmount = entered; data.currency = "EUR"; return; }
-  const rate = await getRateToEUR(data.currency);
-  if (rate) { data.originalAmount = entered; data.amount = Math.round(entered * rate * 100) / 100; }
-  else { data.originalAmount = entered; } // conversione non disponibile: tiene il valore com'è
-}
+const applyCurrency = (data) => applyCurrencyCore(data, getRateToEUR);
 
 function toExp(pg) {
   const p = pg.properties;
@@ -265,28 +264,21 @@ function toN(d) {
   return props;
 }
 
-// Estrae dal messaggio d'errore Notion il nome di una proprietà inesistente
-function missingProp(msg) { const m = String(msg || "").match(/([\w %/'À-ù]+?) is not a property that exists/i); return m ? m[1].trim() : null; }
-
-// Scrittura tollerante: se Notion rifiuta una colonna non esistente, la rimuove e riprova.
-// Così colonne opzionali (Tipo, Valuta, Importo originale…) degradano senza errori.
-async function safeWrite(fn, props) {
-  const p = { ...props };
-  for (let i = 0; i < 6; i++) {
-    try { return await withRetry(() => fn(p)); }
-    catch (err) {
-      const miss = missingProp(err?.message) || (String(err?.message||"").includes("Tipo") ? "Tipo" : null);
-      if (miss && p[miss] !== undefined) { delete p[miss]; continue; }
-      throw err;
-    }
-  }
-  throw new Error("safeWrite: troppe proprietà mancanti");
-}
+// Scrittura tollerante (vedi safe-write.js). Per le entrate «Tipo» è obbligatorio: se la colonna
+// manca su Notion si risponde con un errore chiaro invece di salvare l'entrata come spesa.
+const required = (data) => data.type === "entrata" ? ["Tipo"] : [];
 async function safeCreate(data) {
-  return await safeWrite((props) => notion.pages.create({ parent: { database_id: DATABASE_ID }, properties: props }), toN(data));
+  return await safeWriteCore((props) => notion.pages.create({ parent: { database_id: DATABASE_ID }, properties: props }), toN(data), { required: required(data), retry: withRetry });
 }
 async function safeUpdate(id, data) {
-  return await safeWrite((props) => notion.pages.update({ page_id: id, properties: props }), toN(data));
+  return await safeWriteCore((props) => notion.pages.update({ page_id: id, properties: props }), toN(data), { required: required(data), retry: withRetry });
+}
+
+// Errori noti → messaggio utile al client (nessun dettaglio interno); tutto il resto resta generico.
+function failure(e, generic) {
+  if (e instanceof MissingColumnError) return { status: 422, error: `Manca la colonna «${e.column}» nel database Notion: aggiungila (Select con valori Spesa / Entrata) e riprova.` };
+  if (e instanceof RateUnavailableError) return { status: 503, error: "Cambio non disponibile al momento: riprova tra poco." };
+  return { status: 500, error: generic };
 }
 
 app.get("/api/expenses", async (_, res) => {
@@ -300,14 +292,14 @@ app.post("/api/expenses", wl, async (req, res) => {
   const v = validate(req.body);
   if (!v.valid) return res.status(400).json({ ok: false, error: v.error });
   try { await applyCurrency(v.data); const p = await safeCreate(v.data); res.json({ ok: true, data: toExp(p) }); }
-  catch (e) { console.error("POST:", e.message); res.status(500).json({ ok: false, error: "Errore nel salvataggio" }); }
+  catch (e) { console.error("POST:", e.message); const x = failure(e, "Errore nel salvataggio"); res.status(x.status).json({ ok: false, error: x.error }); }
 });
 app.put("/api/expenses/:id", wl, async (req, res) => {
   if (!isId(req.params.id)) return res.status(400).json({ ok: false, error: "ID" });
   const v = validate(req.body);
   if (!v.valid) return res.status(400).json({ ok: false, error: v.error });
   try { await applyCurrency(v.data); const p = await safeUpdate(req.params.id, v.data); res.json({ ok: true, data: toExp(p) }); }
-  catch (e) { console.error("PUT:", e.message); res.status(500).json({ ok: false, error: "Errore nell'aggiornamento" }); }
+  catch (e) { console.error("PUT:", e.message); const x = failure(e, "Errore nell'aggiornamento"); res.status(x.status).json({ ok: false, error: x.error }); }
 });
 app.delete("/api/expenses/:id", wl, async (req, res) => {
   if (!isId(req.params.id)) return res.status(400).json({ ok: false, error: "ID" });

@@ -20,7 +20,7 @@ export function isExpense(e) { return !e.type || e.type === "spesa"; }
 /** Elenca le chiavi mese (YYYY-MM) coperte dall'ammortamento. @param {Expense} e @returns {string[]} */
 export function getAmortizationMonths(e) {
   const r = []; const am = Math.max(1, Math.trunc(Number(e.am)) || 1);
-  for (let i = 0; i < am; i++) r.push(monthKey(addMonths(e.date, i).toISOString()));
+  for (let i = 0; i < am; i++) r.push(addMonths(e.date, i).toISOString().slice(0, 7));
   return r;
 }
 /** Quota mensile di una spesa rateizzata. @param {Expense} e @returns {number} */
@@ -41,10 +41,12 @@ export function recurringMonthlyCost(e) {
   }
   return 0;
 }
-/** @param {Expense[]} expenses @returns {number} */
-export function totalRecurringMonthly(expenses) {
-  return expenses.filter(isExpense).reduce((s, e) => s + recurringMonthlyCost(e), 0);
+/** @param {Expense[]} expenses @param {string} [mk] @returns {number} */
+export function totalRecurringMonthly(expenses, mk = currentMonthKey()) {
+  // Come monthTotal: una ricorrente conta solo dal mese in cui inizia, non prima.
+  return expenses.filter(e => isExpense(e) && isRecurring(e)).reduce((s, e) => s + monthlyChargeFor(e, mk), 0);
 }
+const isRecurring = e => !!(e.recur && e.recur !== "Nessuna");
 export function recurringExpenses(expenses) { return expenses.filter(e => e.recur && e.recur !== "Nessuna"); }
 
 // Regola UNICA per l'addebito imputato a un mese (niente doppi conteggi):
@@ -80,13 +82,9 @@ export function totalAmortizedThisMonth(expenses) {
 /** @param {Expense[]} expenses @returns {number} */
 export function totalSpent(expenses) { return expenses.filter(isExpense).reduce((s, e) => s + e.amount, 0); }
 /** @param {Expense[]} expenses @returns {number} */
-export function totalIncomeThisMonth(expenses) {
-  const mk = currentMonthKey();
-  return expenses.filter(isIncome).reduce((s, e) => {
-    if (monthKey(e.date) === mk && (!e.recur || e.recur === "Nessuna")) return s + e.amount;
-    if (e.recur && e.recur !== "Nessuna") return s + recurringMonthlyCost(e);
-    return s;
-  }, 0);
+export function totalIncomeThisMonth(expenses, mk = currentMonthKey()) {
+  // Una tantum del mese + ricorrenti già iniziate (una ricorrente futura non conta ancora).
+  return expenses.filter(isIncome).reduce((sum, e) => sum + monthlyIncomeChargeFor(e, mk), 0);
 }
 /** @param {string} id @param {string} [type] */
 export function getCategoryById(id, type = "spesa") {
@@ -124,7 +122,7 @@ export function fixedVsVariable(expenses) {
 /** @param {number} income @param {number} monthlyExpenses @returns {number} percentuale 0-100 */
 export function savingsRate(income, monthlyExpenses) {
   if (income <= 0) return 0;
-  return Math.max(0, ((income - monthlyExpenses) / income) * 100);
+  return Math.min(100, ((income - monthlyExpenses) / income) * 100);   // può essere negativo: mese in perdita
 }
 
 /** @param {Expense} e @returns {number|null} null se non ci sono utilizzi */
@@ -173,8 +171,8 @@ export function taxReport(expenses, year = currentYear()) {
   };
 }
 
-export function amortizationTimeline(expenses) { const m = {}; expenses.filter(isExpense).forEach(e => { const am = Math.trunc(Number(e.am)) || 1; if (am <= 1) return; getAmortizationMonths(e).forEach(mk => { m[mk] = (m[mk] || 0) + monthlyCost(e); }); }); return Object.entries(m).sort((a, b) => a[0].localeCompare(b[0])); }
-export function activeAmortizations(expenses) { const mk = currentMonthKey(); return expenses.filter(e => isExpense(e) && (Math.trunc(Number(e.am)) || 1) > 1 && isActiveInMonth(e, mk)); }
+export function amortizationTimeline(expenses) { const m = {}; expenses.filter(isExpense).forEach(e => { const am = Math.trunc(Number(e.am)) || 1; if (am <= 1 || isRecurring(e)) return; getAmortizationMonths(e).forEach(mk => { m[mk] = (m[mk] || 0) + monthlyCost(e); }); }); return Object.entries(m).sort((a, b) => a[0].localeCompare(b[0])); }
+export function activeAmortizations(expenses) { const mk = currentMonthKey(); return expenses.filter(e => isExpense(e) && !isRecurring(e) && (Math.trunc(Number(e.am)) || 1) > 1 && isActiveInMonth(e, mk)); }
 /** @param {Expense[]} expenses @param {number} [n] */
 export function monthlySpendingTrend(expenses, n = 6) { const now = new Date(), months = []; for (let i = n - 1; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push(monthKey(d.toISOString())); } return months.map(mk => ({ mk, total: monthTotal(expenses, mk) })); }
 /** @param {Expense[]} expenses @returns {{current:number, previous:number, diff:number}} */
@@ -243,7 +241,7 @@ export function savingsRateTrend(expenses, fixedIncome = 0, n = 6) {
     const spent = monthTotal(expenses, mk);
     const incomeEntries = expenses.filter(e => isIncome(e) && monthlyIncomeChargeFor(e, mk) > 0).reduce((s, e) => s + monthlyIncomeChargeFor(e, mk), 0);
     const income = fixedIncome + incomeEntries;
-    const rate = income > 0 ? Math.max(0, Math.min(100, ((income - spent) / income) * 100)) : null;
+    const rate = income > 0 ? Math.min(100, ((income - spent) / income) * 100) : null;   // negativo = mese in perdita
     out.push({ mk, rate, income, spent });
   }
   return out;
@@ -411,4 +409,17 @@ export function simulateExpense(expenses, scenario, { fixedIncome = 0, varBudget
 
   return { amount, installments: months, charge, schedule, before, after, rate, variable, category,
     hasIncome: before.hasIncome, avgSaving, monthsToRecover, level, reasons };
+}
+
+/**
+ * Modificando un movimento in valuta estera il cambio NON va rifatto a quello di oggi:
+ * si riusa quello implicito del movimento (EUR ÷ importo originale) sul nuovo importo.
+ * @param {Expense} exp movimento esistente @param {number} newOriginal nuovo importo in valuta
+ * @returns {number|null} importo in EUR, o null se non determinabile (allora decide il server)
+ */
+export function eurAtOriginalRate(exp, newOriginal) {
+  if (!exp || !exp.currency || exp.currency === "EUR" || exp._pending) return null;
+  const o = Number(exp.originalAmount), a = Number(exp.amount);
+  if (!(o > 0) || !(a > 0) || !(Number(newOriginal) > 0)) return null;
+  return Math.round(Number(newOriginal) * (a / o) * 100) / 100;
 }
