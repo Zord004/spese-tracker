@@ -161,6 +161,11 @@ describe("fixedVsVariable e savingsRate", () => {
   test("calcola la percentuale risparmiata", () => {
     assert.equal(savingsRate(2000, 500), 75);
   });
+  test("una spesa ricorrente conta tra le fisse anche se ha natura variabile", () => {
+  const r = fixedVsVariable([spesa({ nature: "variabile", amount: 6.49, recur: "Mensile" })]);
+  assert.equal(r.fixedMonthly, 6.49);
+  assert.equal(r.variableMonthly, 0);
+  });
 });
 
 describe("costPerUse", () => {

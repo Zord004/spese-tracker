@@ -91,6 +91,7 @@ export function showExpenseForm(overlay, expense, onSubmit) {
     });
     chips("f-recur", RECURRENCE_OPTIONS, customRecurOpen ? "custom" : selRecur, v => {
       if (v === "custom") customRecurOpen = true; else { customRecurOpen = false; selRecur = v; }
+      selNature = isRecurSel() ? "fisso" : "variabile";
       renderChips();
       overlay.querySelector("#custom-recur-box")?.classList.toggle("hidden", !customRecurOpen);
       preview();

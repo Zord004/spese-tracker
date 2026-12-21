@@ -46,7 +46,9 @@ export function totalRecurringMonthly(expenses, mk = currentMonthKey()) {
   // Come monthTotal: una ricorrente conta solo dal mese in cui inizia, non prima.
   return expenses.filter(e => isExpense(e) && isRecurring(e)).reduce((s, e) => s + monthlyChargeFor(e, mk), 0);
 }
+
 const isRecurring = e => !!(e.recur && e.recur !== "Nessuna");
+const isFixed = e => e.nature === "fisso" || isRecurring(e);
 export function recurringExpenses(expenses) { return expenses.filter(e => e.recur && e.recur !== "Nessuna"); }
 
 // Regola UNICA per l'addebito imputato a un mese (niente doppi conteggi):
@@ -114,8 +116,8 @@ export function fixedVsVariable(expenses) {
   const exps = expenses.filter(isExpense);
   const calc = arr => arr.reduce((s, e) => s + monthlyChargeFor(e, mk), 0);
   return {
-    fixedMonthly: calc(exps.filter(e => e.nature === "fisso")),
-    variableMonthly: calc(exps.filter(e => e.nature !== "fisso")),
+    fixedMonthly: calc(exps.filter(isFixed)),
+    variableMonthly: calc(exps.filter(e => !isFixed(e))),
   };
 }
 
@@ -187,7 +189,7 @@ export function locationBreakdown(expenses) { const map = {}; expenses.filter(is
 /** @param {Expense[]} expenses @returns {number} */
 export function variableSpentThisMonth(expenses) {
   const mk = currentMonthKey();
-  return expenses.filter(e => isExpense(e) && e.nature !== "fisso").reduce((s, e) => s + monthlyChargeFor(e, mk), 0);
+  return expenses.filter(e => isExpense(e) && !isFixed(e)).reduce((s, e) => s + monthlyChargeFor(e, mk), 0);
 }
 
 // Stato dei budget per categoria nel mese corrente.
@@ -315,8 +317,8 @@ export function forecastMonth(expenses, { fixedIncome = 0, now = new Date(), his
 
   /** @type {"alta"|"media"|"bassa"} */
   const confidence = history.length >= 3 && day >= 7 ? "alta" : (history.length >= 1 || day >= 10) ? "media" : "bassa";
-  const variableNow = sum(expenses.filter(e => isExpense(e) && e.nature !== "fisso").map(e => monthlyChargeFor(e, mk)));
-
+  const variableNow = sum(expenses.filter(e => isExpense(e) && !isFixed(e)).map(e => monthlyChargeFor(e, mk)));
+  
   return {
     mk, daysInMonth: dim, dayOfMonth: day, daysLeft,
     floor, committed: floor - spentOneOff, spentOneOff,
