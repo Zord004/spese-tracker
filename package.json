@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node server/index.js",
-    "test": "node --test \"test/*.test.js\"",
-    "test:watch": "node --test --watch \"test/*.test.js\"",
+    "test": "node --test",
+    "test:watch": "node --test --watch",
     "typecheck": "tsc --noEmit -p jsconfig.json",
     "check": "npm run typecheck && npm test"
   },
