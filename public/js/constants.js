@@ -63,7 +63,6 @@ export const CURRENCIES = ["EUR", "USD", "GBP", "JPY", "CHF", "CAD", "AUD", "SEK
 export const STORAGE_KEY = "myexpenses";
 export const BUDGET_KEY = "myexpenses_budget";
 export const THEME_KEY = "myexpenses_theme";
-export const GEOCACHE_KEY = "myexpenses_geocache";
 export const INCOME_KEY = "myexpenses_income";
 export const VARBUDGET_KEY = "myexpenses_varbudget";
 export const CAT_BUDGETS_KEY = "myexpenses_cat_budgets";

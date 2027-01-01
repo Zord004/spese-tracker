@@ -148,7 +148,7 @@ export function rowInner(e) {
     <div class="tx-ico" ${inc ? 'style="color:var(--credit)"' : ""}>${escapeHtml(initial)}<span class="cat-dot" style="background:${c.color}"></span></div>
     <div class="tx-main">
       <div class="tx-name">${escapeHtml(e.name)}${tag}</div>
-      <div class="tx-meta">${formatDate(e.date)} · ${escapeHtml(e.cat)}${e.location ? ` · ${escapeHtml(e.location)}` : ""}</div>
+      <div class="tx-meta">${formatDate(e.date)} · ${escapeHtml(e.cat)}</div>
     </div>
     <div class="tx-amt">
       <div class="a qa ${inc ? "credit" : ""} tnum" data-qa title="Tocca per modificare l'importo">${inc ? "+ " : ""}${formatCurrency(e.amount)}</div>

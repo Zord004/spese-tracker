@@ -201,7 +201,6 @@ function validate(b) {
   else if (isCustomRecur(b.recur)) { const n = Math.max(1, Math.min(120, parseInt(String(b.recur).match(/\d+/)[0]))); recur = `Ogni ${n} mesi`; }
   const nature = VN.includes(b.nature) ? b.nature : "variabile";
   const note = esc(String(b.note||"").trim()).slice(0,500);
-  const location = esc(String(b.location||"").trim()).slice(0,200);
   const detraibile = !!b.detraibile;
   let detrazionePct = parseFloat(b.detrazionePct) || 0;
   if (detrazionePct < 0) detrazionePct = 0; if (detrazionePct > 100) detrazionePct = 100;
@@ -214,7 +213,7 @@ function validate(b) {
   // Una ricorrenza non si ammortizza: i due concetti sono alternativi (vale la ricorrenza)
   const amFinal = recur === "Nessuna" ? am : 1;
   if (err.length) return { valid: false, error: err.join("; ") };
-  return { valid: true, data: { type, name, amount: Math.round(amount*100)/100, date, cat, am: amFinal, recur, nature, note, location, detraibile, detrazionePct, utilizzi, currency, eurAmount } };
+  return { valid: true, data: { type, name, amount: Math.round(amount*100)/100, date, cat, am: amFinal, recur, nature, note, detraibile, detrazionePct, utilizzi, currency, eurAmount } };
 }
 function isId(id){return /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(id)}
 
@@ -234,7 +233,6 @@ function toExp(pg) {
     recur: p["Ricorrenza"]?.select?.name || "Nessuna",
     nature: (p["Natura"]?.select?.name || "Variabile").toLowerCase(),
     note: p["Note"]?.rich_text?.[0]?.plain_text || "",
-    location: p["Luogo"]?.rich_text?.[0]?.plain_text || "",
     detraibile: !!p["Detraibile"]?.checkbox,
     detrazionePct: p["% Detrazione"]?.number || 0,
     utilizzi: p["Utilizzi"]?.number || 0,
@@ -254,7 +252,6 @@ function toN(d) {
     "Mesi ammortamento": { number: d.am },
     "Natura": { select: { name: nm[d.nature] || "Variabile" } },
     "Note": { rich_text: [{ text: { content: d.note || "" } }] },
-    "Luogo": { rich_text: [{ text: { content: d.location || "" } }] },
     "Detraibile": { checkbox: !!d.detraibile },
     "% Detrazione": { number: d.detrazionePct || 0 },
     "Utilizzi": { number: d.utilizzi || 0 },
@@ -332,33 +329,6 @@ app.get("/api/schema", (_, res) => res.json({ ok: true, categories: schema.expen
 app.post("/api/refresh-schema", wl, async (_, res) => {
   const s = await loadSchema();
   res.json({ ok: true, categories: s.expenseCats, incomeCategories: s.incomeCats, loadedAt: s.loadedAt, source: s.source });
-});
-
-app.get("/api/geocode", rateLimit({ windowMs: 60000, max: 60 }), async (req, res) => {
-  const q = req.query.q;
-  if (!q || typeof q !== "string" || q.length > 200) return res.status(400).json({ ok: false });
-  try {
-    const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=1&lang=it`, { headers: { "User-Agent": "SpesaTracker/9" } });
-    const d = await r.json();
-    if (d.features && d.features.length > 0) { const f = d.features[0], p = f.properties || {}; const lat = f.geometry?.coordinates?.[1], lon = f.geometry?.coordinates?.[0]; const name = [p.name, p.city, p.country].filter(Boolean).join(", ") || q; if (lat && lon) return res.json({ ok: true, lat, lon, name }); }
-  } catch {}
-  try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`, { headers: { "User-Agent": "SpesaTracker/9" } });
-    const d = await r.json();
-    if (d.length > 0) return res.json({ ok: true, lat: +d[0].lat, lon: +d[0].lon, name: d[0].display_name });
-  } catch {}
-  res.json({ ok: false });
-});
-
-app.get("/api/autocomplete", rateLimit({ windowMs: 60000, max: 80 }), async (req, res) => {
-  const q = req.query.q;
-  if (!q || typeof q !== "string" || q.length < 2 || q.length > 200) return res.json({ ok: true, results: [] });
-  try {
-    const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5&lang=it`, { headers: { "User-Agent": "SpesaTracker/9" } });
-    const d = await r.json();
-    const results = (d.features || []).map(f => { const p = f.properties || {}; return { name: [p.name, p.city, p.state, p.country].filter(Boolean).join(", "), display: p.name || "", city: p.city || "", country: p.country || "", lat: f.geometry?.coordinates?.[1] || 0, lon: f.geometry?.coordinates?.[0] || 0 }; });
-    res.json({ ok: true, results });
-  } catch { res.json({ ok: true, results: [] }); }
 });
 
 app.all("/api/*", (_, res) => res.status(404).json({ ok: false, error: "Not found" }));

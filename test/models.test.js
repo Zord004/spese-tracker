@@ -6,7 +6,7 @@ import {
   totalIncomeThisMonth, categoryBreakdown, fixedVsVariable, savingsRate,
   costPerUse, taxReport, amortizationTimeline, activeAmortizations,
   monthlySpendingTrend, monthComparison, averageMonthlySpending, topExpenses,
-  locationBreakdown, variableSpentThisMonth, balanceProjection, savingsRateTrend, categoryBudgetStatus,
+  variableSpentThisMonth, balanceProjection, savingsRateTrend, categoryBudgetStatus,
   monthlyChargeFor, monthTotal, monthlyIncomeChargeFor, forecastMonth, simulateExpense, eurAtOriginalRate,
 } from "../public/js/models.js";
 import { currentMonthKey, currentYear } from "../public/js/utils.js";
@@ -261,16 +261,6 @@ describe("andamento e confronti", () => {
     const t = topExpenses([spesa({ amount: 10 }), spesa({ amount: 900 }), spesa({ amount: 50 })], 2);
     assert.equal(t.length, 2);
     assert.equal(t[0].amount, 900);
-  });
-  test("locationBreakdown accorpa ignorando maiuscole e spazi", () => {
-    const l = locationBreakdown([
-      spesa({ amount: 20, location: "Milano" }),
-      spesa({ amount: 30, location: " milano " }),
-      spesa({ amount: 10, location: "" }),
-    ]);
-    assert.equal(l.length, 1);
-    assert.equal(l[0].total, 50);
-    assert.equal(l[0].count, 2);
   });
 });
 

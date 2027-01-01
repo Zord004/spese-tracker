@@ -15,7 +15,6 @@
  * @property {string} [recur]           "Nessuna" | "Giornaliera" | "Mensile" | "Trimestrale" | "Annuale" | "Ogni N mesi"
  * @property {"variabile"|"fisso"} [nature]
  * @property {string} [note]
- * @property {string} [location]
  * @property {boolean} [detraibile]
  * @property {number} [detrazionePct]   Percentuale di detrazione (0-100)
  * @property {number} [utilizzi]

@@ -4,7 +4,7 @@
  * @typedef {import("./types.js").Expense} Expense
  * @typedef {import("./types.js").CatBudgets} CatBudgets
  */
-import { STORAGE_KEY, BUDGET_KEY, THEME_KEY, GEOCACHE_KEY, INCOME_KEY, TAX_PROFILE_KEY, VARBUDGET_KEY, CAT_BUDGETS_KEY } from "./constants.js";
+import { STORAGE_KEY, BUDGET_KEY, THEME_KEY, INCOME_KEY, TAX_PROFILE_KEY, VARBUDGET_KEY, CAT_BUDGETS_KEY } from "./constants.js";
 const PENDING_KEY = "myexpenses_pending";
 
 // localforage globale (vendorizzato, caricato in index.html prima del modulo).
@@ -40,9 +40,6 @@ class ExpenseStore {
       const legacyPending = localStorage.getItem(PENDING_KEY);
       const existingPending = await idb.getItem(PENDING_KEY);
       if (legacyPending && !existingPending) { await idb.setItem(PENDING_KEY, JSON.parse(legacyPending)); localStorage.removeItem(PENDING_KEY); }
-      const legacyGeo = localStorage.getItem(GEOCACHE_KEY);
-      const existingGeo = await idb.getItem(GEOCACHE_KEY);
-      if (legacyGeo && !existingGeo) { await idb.setItem(GEOCACHE_KEY, JSON.parse(legacyGeo)); localStorage.removeItem(GEOCACHE_KEY); }
     } catch {}
     this._pendingCount = (await this._getPending()).length;
     this._syncCountUI();
@@ -60,9 +57,6 @@ class ExpenseStore {
   async _addPending(op) { const q = await this._getPending(); q.push(op); await this._setPending(q); }
   /** @returns {number} operazioni in attesa (lettura sincrona dal mirror) */
   pendingCount() { return this._pendingCount; }   // sincrono, dal mirror
-
-  async getGeoCache() { try { return (await idb.getItem(GEOCACHE_KEY)) || {}; } catch { return {}; } }
-  async setGeoCache(c) { try { await idb.setItem(GEOCACHE_KEY, c); } catch {} }
 
   // ── Impostazioni scalari su localStorage (sync, minuscole) ──
   getBudget() { const v = localStorage.getItem(BUDGET_KEY); return v ? parseFloat(v) : 0; }
@@ -108,23 +102,6 @@ class ExpenseStore {
     } finally { this._syncing = false; }
   }
 
-  async geocode(place) {
-    if (!place) return null;
-    const cache = await this.getGeoCache(), key = place.toLowerCase().trim();
-    if (cache[key]) return cache[key];
-    if (cache[key] === null) return null;
-    const tryQuery = async (q) => {
-      try { const r = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`); const d = await r.json(); if (d.ok) return { lat: d.lat, lon: d.lon, name: d.name }; } catch {}
-      return null;
-    };
-    let geo = await tryQuery(place);
-    if (!geo && !place.toLowerCase().includes("italia")) geo = await tryQuery(`${place}, Italia`);
-    if (!geo) { const parts = place.split(/[,•\-—–]/).map(s => s.trim()).filter(Boolean); for (const part of parts) { if (part.length < 3) continue; geo = await tryQuery(part); if (geo) break; } }
-    cache[key] = geo || null;
-    await this.setGeoCache(cache);
-    return geo;
-  }
-
   async _api(p, o = {}) {
     const r = await fetch(`/api/expenses${p}`, { headers: { "Content-Type": "application/json" }, ...o });
     if (!r.ok) {
@@ -155,7 +132,6 @@ class ExpenseStore {
   }
   /** @param {Expense} exp */
   async add(exp) {
-    if (exp.location) this.geocode(exp.location).catch(() => {});
     this._emit({ syncing: true, error: null });
     try { const r = await this._api("", { method: "POST", body: JSON.stringify(exp) });
       if (r.ok) { const all = await this._api(""); if (all.ok) await this._setCache(all.data); this._emit({ syncing: false, error: null, source: "notion" }); return { data: r.data }; } throw new Error();
@@ -167,7 +143,6 @@ class ExpenseStore {
   }
   /** @param {string} id @param {Expense} u */
   async update(id, u) {
-    if (u.location) this.geocode(u.location).catch(() => {});
     this._emit({ syncing: true, error: null });
     try { await this._api(`/${id}`, { method: "PUT", body: JSON.stringify(u) }); const all = await this._api(""); if (all.ok) await this._setCache(all.data); this._emit({ syncing: false, error: null, source: "notion" });
     } catch (e) {
@@ -198,9 +173,9 @@ class ExpenseStore {
   async exportJSON() { return JSON.stringify(await this._getCache(), null, 2); }
   async exportCSV() {
     const e = await this._getCache();
-    const h = "Tipo,Nome,Importo,Data,Categoria,Natura,Ammortamento,Ricorrenza,Luogo,Detraibile,% Detrazione,Utilizzi,Note";
+    const h = "Tipo,Nome,Importo,Data,Categoria,Natura,Ammortamento,Ricorrenza,Detraibile,% Detrazione,Utilizzi,Note";
     const rows = e.map(x => { const esc = s => `"${String(s || "").replace(/"/g, '""')}"`;
-      return `${esc(x.type||"spesa")},${esc(x.name)},${x.amount},${x.date},${esc(x.cat)},${esc(x.nature || "variabile")},${x.am || 1},${esc(x.recur || "Nessuna")},${esc(x.location || "")},${x.detraibile ? "Sì" : "No"},${x.detrazionePct || 0},${x.utilizzi || 0},${esc(x.note)}`; });
+      return `${esc(x.type||"spesa")},${esc(x.name)},${x.amount},${x.date},${esc(x.cat)},${esc(x.nature || "variabile")},${x.am || 1},${esc(x.recur || "Nessuna")},${x.detraibile ? "Sì" : "No"},${x.detrazionePct || 0},${x.utilizzi || 0},${esc(x.note)}`; });
     return [h, ...rows].join("\n");
   }
   /** Importa movimenti AGGIUNGENDOLI a Notion (coda offline-safe), non solo in cache. */

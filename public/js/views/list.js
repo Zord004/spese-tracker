@@ -15,8 +15,7 @@ export function renderList(container, expenses, filterCat, searchQuery, callback
     filtered = filtered.filter(e =>
       e.name.toLowerCase().includes(q) ||
       (e.note || "").toLowerCase().includes(q) ||
-      (e.cat || "").toLowerCase().includes(q) ||
-      (e.location || "").toLowerCase().includes(q)
+      (e.cat || "").toLowerCase().includes(q)
     );
   }
 
@@ -39,7 +38,7 @@ export function renderList(container, expenses, filterCat, searchQuery, callback
   container.innerHTML = `
     <div class="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-      <input id="search-input" type="text" placeholder="Cerca movimento, luogo, nota…" value="${escapeHtml(searchQuery || "")}" autocomplete="off">
+      <input id="search-input" type="text" placeholder="Cerca movimento, nota…" value="${escapeHtml(searchQuery || "")}" autocomplete="off">
     </div>
     <div class="filters">
       ${filterChips.map(f => `<button class="fchip ${filterCat === f.v ? "on" : ""}" data-filter="${escapeHtml(f.v)}">${f.color ? `<span class="dot" style="background:${f.color}"></span>` : ""}${escapeHtml(f.label)}</button>`).join("")}

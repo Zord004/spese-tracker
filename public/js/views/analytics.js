@@ -1,4 +1,4 @@
-import { categoryBreakdown, monthlySpendingTrend, monthComparison, averageMonthlySpending, topExpenses, getCategoryById, fixedVsVariable, taxReport, totalIncomeThisMonth, savingsRate, savingsRateTrend, amortizationTimeline, activeAmortizations, recurringExpenses, recurringMonthlyCost, costPerUse, isExpense, locationBreakdown, monthTotal } from "../models.js";
+import { categoryBreakdown, monthlySpendingTrend, monthComparison, averageMonthlySpending, topExpenses, getCategoryById, fixedVsVariable, taxReport, totalIncomeThisMonth, savingsRate, savingsRateTrend, amortizationTimeline, activeAmortizations, recurringExpenses, recurringMonthlyCost, costPerUse, isExpense, monthTotal } from "../models.js";
 import { escapeHtml, formatCurrency, currentMonthKey, monthShort, monthLabel, currentYear, infoBtn } from "../utils.js";
 import { renderForecast, renderSimulator } from "./forecast.js";
 import { groupBlocks } from "../layout.js";
@@ -73,7 +73,6 @@ function renderOverview(el, expenses, callbacks) {
   const monthCost = monthTotal(expenses, currentMonthKey());
   const sr = savingsRate(totalIncome, monthCost);
   const top = topExpenses(expenses, 5);
-  const places = locationBreakdown(expenses).slice(0, 5);
 
   el.innerHTML = `
     ${totalIncome > 0 ? `
@@ -125,13 +124,6 @@ function renderOverview(el, expenses, callbacks) {
             <div class="tx-amt"><div class="a tnum">${formatCurrency(e.amount)}</div></div>
           </div>`;
         }).join("")}
-      </div>
-    ` : ""}
-
-    ${places.length ? `
-      <div class="pad"><div class="sec-head"><span class="sec-title">Luoghi</span></div></div>
-      <div class="card">
-        ${places.map(l => `<div class="txrow"><div class="tx-main"><div class="tx-name">${escapeHtml(l.location)}</div><div class="tx-meta">${l.count} ${l.count === 1 ? "spesa" : "spese"}</div></div><div class="tx-amt"><div class="a tnum">${formatCurrency(l.total)}</div></div></div>`).join("")}
       </div>
     ` : ""}
   `;

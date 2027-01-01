@@ -192,7 +192,6 @@ export function averageMonthlySpending(expenses, n = 6) { const t = monthlySpend
 /** @param {Expense[]} expenses @param {number} [n] @returns {Expense[]} */
 export function topExpenses(expenses, n = 5) { return [...expenses.filter(isExpense)].sort((a, b) => b.amount - a.amount).slice(0, n); }
 /** @param {Expense[]} expenses */
-export function locationBreakdown(expenses) { const map = {}; expenses.filter(isExpense).forEach(e => { if (!e.location) return; const k = e.location.toLowerCase().trim(); if (!map[k]) map[k] = { location: e.location, total: 0, count: 0 }; map[k].total += e.amount; map[k].count++; }); return Object.values(map).sort((a, b) => b.total - a.total); }
 
 // Spesa variabile effettiva del mese corrente (per la barra budget)
 /** @param {Expense[]} expenses @returns {number} */

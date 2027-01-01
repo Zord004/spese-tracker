@@ -3,17 +3,6 @@ import { expenseCategories, incomeCategories } from "../constants.js";
 import { escapeHtml, formatCurrency, todayISO } from "../utils.js";
 import { eurAtOriginalRate } from "../models.js";
 
-let _acDebounce = null, _acController = null;
-async function fetchSuggestions(q) {
-  if (!q || q.length < 2) return [];
-  if (_acController) _acController.abort();
-  _acController = new AbortController();
-  try {
-    const r = await fetch(`/api/autocomplete?q=${encodeURIComponent(q)}`, { signal: _acController.signal });
-    const d = await r.json();
-    return d.ok ? d.results : [];
-  } catch { return []; }
-}
 function isCustomRecur(v) { return typeof v === "string" && /^Ogni\s+\d+\s+mes/i.test(v); }
 function extractCustomMonths(v) { const m = String(v).match(/\d+/); return m ? parseInt(m[0]) : 1; }
 
@@ -31,7 +20,6 @@ export function showExpenseForm(overlay, expense, onSubmit) {
   let detraibile = !!expense?.detraibile;
   let detrazionePct = expense?.detrazionePct != null ? expense.detrazionePct : (DEDUCTION_DEFAULTS[selCat] || 0);
   let utilizzi = expense?.utilizzi || 0;
-  let selectedLocation = expense?.location || "";
   let advancedOpen = false;
 
   if (isEdit) {
@@ -167,14 +155,6 @@ export function showExpenseForm(overlay, expense, onSubmit) {
             </div>
           </div>
 
-          <div class="field">
-            <label class="field-label">Posizione (opzionale)</label>
-            <div style="position:relative">
-              <input class="input" id="f-location" placeholder="Cerca un luogo…" value="${escapeHtml(selectedLocation)}" autocomplete="off">
-              <div id="loc-sugs" class="loc-sugs hidden"></div>
-            </div>
-          </div>
-
           <div class="adv-wrap">
             <div class="toggle-row" id="adv-toggle" style="border-bottom:${advancedOpen ? "1px solid var(--line)" : "none"}">
               <div class="toggle-info"><div class="toggle-title">Opzioni avanzate</div><div class="toggle-sub">Natura, detraibilità, utilizzi</div></div>
@@ -273,31 +253,7 @@ export function showExpenseForm(overlay, expense, onSubmit) {
   overlay.querySelector("#uses-minus")?.addEventListener("click", () => { utilizzi = Math.max(0, utilizzi - 1); useInp.value = utilizzi; preview(); });
   overlay.querySelector("#uses-plus")?.addEventListener("click", () => { utilizzi++; useInp.value = utilizzi; preview(); });
 
-  const locInput = overlay.querySelector("#f-location");
-  const sugBox = overlay.querySelector("#loc-sugs");
-  function showSugs(results) {
-    if (!results.length) { sugBox.classList.add("hidden"); return; }
-    sugBox.innerHTML = results.map((r, i) => {
-      const sub = [r.city, r.country].filter(Boolean).join(", ");
-      return `<div class="loc-sug" data-idx="${i}"><div class="n">${escapeHtml(r.display || r.name)}</div>${sub ? `<div class="m">${escapeHtml(sub)}</div>` : ""}</div>`;
-    }).join("");
-    sugBox.classList.remove("hidden");
-    sugBox.querySelectorAll("[data-idx]").forEach(el => el.addEventListener("mousedown", ev => {
-      ev.preventDefault();
-      const picked = results[parseInt(el.dataset.idx)];
-      if (picked) { selectedLocation = picked.name; locInput.value = picked.name; }
-      sugBox.classList.add("hidden");
-    }));
-  }
-  locInput?.addEventListener("input", () => {
-    const val = locInput.value.trim();
-    clearTimeout(_acDebounce);
-    if (val.length < 2) { sugBox.classList.add("hidden"); return; }
-    _acDebounce = setTimeout(async () => showSugs(await fetchSuggestions(val)), 300);
-  });
-  locInput?.addEventListener("blur", () => setTimeout(() => sugBox?.classList.add("hidden"), 200));
-
-  const close = () => { overlay.classList.add("hidden"); clearTimeout(_acDebounce); };
+  const close = () => { overlay.classList.add("hidden")};
   overlay.querySelector("#form-close").addEventListener("click", close);
   overlay.querySelector(".overlay").addEventListener("click", ev => { if (ev.target.classList.contains("overlay")) close(); });
 
@@ -306,7 +262,6 @@ export function showExpenseForm(overlay, expense, onSubmit) {
     const amount = parseFloat(overlay.querySelector("#f-amount").value);
     const date = overlay.querySelector("#f-date").value;
     const note = overlay.querySelector("#f-note").value.trim();
-    const location = overlay.querySelector("#f-location")?.value.trim() || "";
     if ((selType !== "entrata" && !name) || !amount || amount <= 0) { overlay.querySelector(!amount ? "#f-amount" : "#f-name").focus(); return; }
 
     const amFinal = (selType === "entrata" || isRecurSel()) ? 1 : (customAmOpen ? Math.max(1, parseInt(overlay.querySelector("#f-am-custom").value) || 1) : selAm);
@@ -322,7 +277,7 @@ export function showExpenseForm(overlay, expense, onSubmit) {
       type: selType, name, amount, date, cat: selCat,
       am: amFinal, recur: recurFinal,
       nature: selType === "entrata" ? "variabile" : selNature,
-      note, location,
+      note,
       currency: selCurrency || "EUR",
       ...(eur ? { eurAmount: eur } : {}),
       detraibile: selType === "entrata" ? false : detraibile,
