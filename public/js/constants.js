@@ -66,7 +66,6 @@ export const THEME_KEY = "myexpenses_theme";
 export const INCOME_KEY = "myexpenses_income";
 export const VARBUDGET_KEY = "myexpenses_varbudget";
 export const CAT_BUDGETS_KEY = "myexpenses_cat_budgets";
-export const TAX_PROFILE_KEY = "myexpenses_tax_profile";
 
 // Catalogo categorie "vivo": parte dai default in constants.js e viene
 // aggiornato a runtime con lo schema letto da Notion (/api/schema).

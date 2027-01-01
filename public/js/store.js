@@ -4,7 +4,7 @@
  * @typedef {import("./types.js").Expense} Expense
  * @typedef {import("./types.js").CatBudgets} CatBudgets
  */
-import { STORAGE_KEY, BUDGET_KEY, THEME_KEY, INCOME_KEY, TAX_PROFILE_KEY, VARBUDGET_KEY, CAT_BUDGETS_KEY } from "./constants.js";
+import { STORAGE_KEY, BUDGET_KEY, THEME_KEY, INCOME_KEY, VARBUDGET_KEY, CAT_BUDGETS_KEY } from "./constants.js";
 const PENDING_KEY = "myexpenses_pending";
 
 // localforage globale (vendorizzato, caricato in index.html prima del modulo).
@@ -67,8 +67,6 @@ class ExpenseStore {
   setTheme(t) { localStorage.setItem(THEME_KEY, t); }
   getIncome() { const v = localStorage.getItem(INCOME_KEY); return v ? parseFloat(v) : 0; }
   setIncome(a) { localStorage.setItem(INCOME_KEY, String(a)); }
-  getTaxProfile() { try { return JSON.parse(localStorage.getItem(TAX_PROFILE_KEY) || "{}"); } catch { return {}; } }
-  setTaxProfile(p) { localStorage.setItem(TAX_PROFILE_KEY, JSON.stringify(p || {})); }
   /** Budget per categoria: { "Cibo": 300, "Svago": 100 } */
   getCatBudgets() { try { return JSON.parse(localStorage.getItem(CAT_BUDGETS_KEY) || "{}"); } catch { return {}; } }
   /** @param {string} cat @param {number} amount 0 rimuove il tetto */
