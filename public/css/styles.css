@@ -430,6 +430,8 @@ input[type="date"] { color-scheme:light; }
 
 /* ─── Print ─── */
 @media print {
+  @page { margin: 0; }
+  body { background:#fff !important; color:#000 !important; max-width:100%; padding:15mm !important; }
   body { background:#fff !important; color:#000 !important; max-width:100%; padding:0; }
   .app-header, .sync-bar, .nav, .fab, .sheet-header, .subtabs, #v-home, #v-list, #v-analytics, #v-settings, .no-print { display:none !important; }
   .overlay { position:static !important; background:#fff !important; backdrop-filter:none !important; }

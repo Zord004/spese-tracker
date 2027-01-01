@@ -292,7 +292,7 @@ function renderTax(el, expenses, callbacks) {
       ` : ""}
 
       <div style="padding:20px var(--pad) 0">
-        <button class="btn btn-primary" id="open-tax-report">Report per il commercialista</button>
+        <button class="btn btn-primary" id="open-tax-report">Apri rendiconto annuale</button>
       </div>
     `}
   `;

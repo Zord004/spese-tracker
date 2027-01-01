@@ -53,7 +53,7 @@ export function renderSettings(container, expenses, cb) {
     <div class="pad"><div class="sec-head"><span class="sec-title">Fiscale</span></div></div>
     <div class="list-group">
       <div class="list-item" id="open-tax">
-        <div class="list-item-main"><div class="list-item-title">Report commercialista</div><div class="list-item-sub">Spese detraibili ed export CSV</div></div>
+        <div class="list-item-main"><div class="list-item-title">Rendiconto annuale</div><div class="list-item-sub">Bilancio, andamento mensile e detrazioni</div></div>
         <span class="list-item-arrow">›</span>
       </div>
     </div>
