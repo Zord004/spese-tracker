@@ -9,7 +9,7 @@
  * @typedef {import("./types.js").Forecast} Forecast
  * @typedef {import("./types.js").Simulation} Simulation
  */
-import { getCat } from "./catalog.js";
+import { getCat } from "./constants.js";
 import { monthKey, addMonths, currentMonthKey, currentYear } from "./utils.js";
 
 /** @param {Expense} e @returns {boolean} */
@@ -65,6 +65,15 @@ export function monthlyChargeFor(e, mk) {
 export function monthTotal(expenses, mk) {
   return expenses.reduce((s, e) => s + monthlyChargeFor(e, mk), 0);
 }
+
+/** Spesa effettiva di cassa nel mese (importo pieno delle spese del mese + ricorrenti). */
+export function actualSpentThisMonth(expenses, mk = currentMonthKey()) {
+  return expenses.filter(isExpense).reduce((s, e) => {
+    if (e.recur && e.recur !== "Nessuna") return s + monthlyChargeFor(e, mk);
+    return monthKey(e.date) === mk ? s + e.amount : s;
+  }, 0);
+}
+
 // Equivalente per le ENTRATE: ricorrenti dal mese d'origine in poi, una tantum nel loro mese.
 /** @param {Expense} e @param {string} mk @returns {number} */
 export function monthlyIncomeChargeFor(e, mk) {

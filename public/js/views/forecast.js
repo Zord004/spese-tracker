@@ -3,7 +3,7 @@
 // c'è solo la presentazione.
 import { escapeHtml, formatCurrency, monthLabel, monthShort, infoBtn } from "../utils.js";
 import { forecastMonth, simulateExpense, isExpense } from "../models.js";
-import { expenseCategories } from "../catalog.js";
+import { expenseCategories } from "../constants.js";
 import { groupBlocks } from "../layout.js";
 
 const CONF = { alta: "Alta", media: "Media", bassa: "Bassa" };

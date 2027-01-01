@@ -1,9 +1,10 @@
-@import url('fonts.css');
-
-/* ══════════════════════════════════════════════════════════
-   Spese v9.1 — stile istituzionale
-   Navy + ottone · font sobri (Libre Franklin + Inter) · registro contabile
-   ══════════════════════════════════════════════════════════ */
+/* Font self-hosted (nessuna dipendenza da Google Fonts, funziona offline) */
+@font-face { font-family:'Inter'; font-style:normal; font-weight:400; font-display:swap; src:url('../fonts/inter-400.woff2') format('woff2'); }
+@font-face { font-family:'Inter'; font-style:normal; font-weight:500; font-display:swap; src:url('../fonts/inter-500.woff2') format('woff2'); }
+@font-face { font-family:'Inter'; font-style:normal; font-weight:600; font-display:swap; src:url('../fonts/inter-600.woff2') format('woff2'); }
+@font-face { font-family:'Libre Franklin'; font-style:normal; font-weight:400; font-display:swap; src:url('../fonts/libre-franklin-400.woff2') format('woff2'); }
+@font-face { font-family:'Libre Franklin'; font-style:normal; font-weight:600; font-display:swap; src:url('../fonts/libre-franklin-600.woff2') format('woff2'); }
+@font-face { font-family:'Libre Franklin'; font-style:normal; font-weight:700; font-display:swap; src:url('../fonts/libre-franklin-700.woff2') format('woff2'); }
 
 :root, [data-theme="light"] {
   --page:#eceff3;
@@ -156,6 +157,17 @@ main { position:relative; }
 .ledger-3 .cell:last-child { border-right:none; }
 .cell .lbl { font-size:10px; letter-spacing:.05em; text-transform:uppercase; color:var(--ink-3); font-weight:600; }
 .cell .val { font-family:var(--font-display); font-weight:600; font-size:15px; color:var(--ink); margin-top:5px; }
+
+.ledger-4 { display:grid; grid-template-columns:1fr 1fr; border-top:1px solid var(--line); margin-top:16px; }
+.ledger-4 .cell { padding:12px 6px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); }
+.ledger-4 .cell:nth-child(2n) { border-right:none; }
+.ledger-4 .cell:nth-last-child(-n+2) { border-bottom:none; }
+@media (min-width:720px) {
+  .ledger-4 { grid-template-columns:repeat(4, 1fr); }
+  .ledger-4 .cell { border-bottom:none; border-right:1px solid var(--line); }
+  .ledger-4 .cell:nth-child(2n) { border-right:1px solid var(--line); }
+  .ledger-4 .cell:last-child { border-right:none; }
+}
 
 /* ─── Sezioni ─── */
 .sec-head { display:flex; align-items:baseline; justify-content:space-between; padding:26px 4px 10px; }
@@ -536,8 +548,8 @@ input[type="date"] { color-scheme:light; }
   .nav { top:0; bottom:0; left:0; right:auto; width:var(--nav-w); max-width:none; margin:0;
     flex-direction:column; justify-content:flex-start; gap:4px; padding:84px 14px 24px;
     border-top:0; border-right:1px solid var(--line); }
-  .nav::before { content:"Spese"; position:absolute; top:26px; left:26px; font-family:var(--font-display);
-    font-weight:700; font-size:21px; letter-spacing:.02em; color:var(--ink); }
+  .nav::before { content:"Gestore spese"; position:absolute; top:26px; left:26px; font-family:var(--font-display);
+  font-weight:700; font-size:21px; letter-spacing:.02em; color:var(--ink); }
   .nav-btn { flex:none; flex-direction:row; justify-content:flex-start; gap:13px; font-size:14px; padding:12px 14px; border-radius:10px; }
   .nav-btn svg { width:20px; height:20px; }
   .nav-btn:hover { background:var(--surface-2); }
@@ -590,3 +602,6 @@ input[type="date"] { color-scheme:light; }
 [data-theme="dark"] .seg-spent, [data-theme="dark"] .fc-colbar:not(.now) { background:#5b8bbd; }
 [data-theme="dark"] .seg-committed { background:#8aa9c8; }
 [data-theme="dark"] .sim-chip.on { background:#2f5a85; border-color:#2f5a85; }
+
+.statement-top { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+.statement-inc { text-align:right; }

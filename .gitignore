@@ -3,13 +3,21 @@ node_modules/
 
 # Segreti — NON committare MAI
 .env
-.env.local
+.env.*
+!.env.example
 *.local
 
-# Log e sistema
+# Export personali dell'app (dati finanziari / fiscali)
+spese_*.json
+spese_*.csv
+report-fiscale-*.txt
+
+# Log, editor e sistema
 *.log
 npm-debug.log*
 .DS_Store
+Thumbs.db
+.vscode/
 
 # Artefatti di test
 real-*.png

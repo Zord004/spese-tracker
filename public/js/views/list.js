@@ -1,4 +1,4 @@
-import { expenseCategories } from "../catalog.js";
+import { expenseCategories } from "../constants.js";
 import { isIncome } from "../models.js";
 import { escapeHtml, monthKey, monthLabel } from "../utils.js";
 import { attachSwipe, swipeWrap } from "../swipe.js";

@@ -1,4 +1,4 @@
-// Service worker — App Shell offline.
+// Service worker
 //
 // Strategia:
 //  • codice e stili (JS, CSS, HTML, manifest): RETE PRIMA, con ripiego sulla cache
@@ -17,8 +17,8 @@ const CACHE = "spese-" + VERSION;
 // (lo verifica test/sw.test.js); il resto entra in cache al primo uso.
 const CORE = [
   "/", "/index.html", "/manifest.json",
-  "/css/styles.css", "/css/fonts.css",
-  "/js/errlog.js", "/js/boot.js", "/js/app.js", "/js/catalog.js", "/js/constants.js",
+  "/css/styles.css",
+  "/js/boot.js", "/js/app.js", "/js/constants.js",
   "/js/layout.js", "/js/models.js", "/js/store.js", "/js/swipe.js", "/js/utils.js",
   "/js/vendor/localforage.min.js",
   "/js/views/analytics.js", "/js/views/forecast.js", "/js/views/form.js", "/js/views/home.js",

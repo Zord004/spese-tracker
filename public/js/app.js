@@ -1,6 +1,6 @@
 import { store } from "./store.js";
 import { eurAtOriginalRate } from "./models.js";
-import { setCategories } from "./catalog.js";
+import { setCategories } from "./constants.js";
 import { renderHome } from "./views/home.js";
 import { renderList } from "./views/list.js";
 import { renderAnalytics } from "./views/analytics.js";

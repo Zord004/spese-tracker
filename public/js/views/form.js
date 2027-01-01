@@ -1,5 +1,5 @@
 import { AMORT_OPTIONS, RECURRENCE_OPTIONS, NATURE_OPTIONS, TYPE_OPTIONS, DEDUCTION_DEFAULTS, DEFAULT_CATEGORY, CURRENCIES } from "../constants.js";
-import { expenseCategories, incomeCategories } from "../catalog.js";
+import { expenseCategories, incomeCategories } from "../constants.js";
 import { escapeHtml, formatCurrency, todayISO } from "../utils.js";
 import { eurAtOriginalRate } from "../models.js";
 

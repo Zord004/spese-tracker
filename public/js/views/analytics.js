@@ -13,7 +13,7 @@ function shiftMonth(mk, delta) { const [y, m] = mk.split("-").map(Number); const
 // dettagli. Vive fuori dal contenuto (che viene ri-renderizzato), così il
 // listener si registra una sola volta.
 let _tipEl;
-function ensureChartTip() {
+export function ensureChartTip() {
   if (_tipEl) return;
   _tipEl = document.createElement("div");
   _tipEl.className = "chart-tip hidden";
@@ -307,7 +307,7 @@ function renderTax(el, expenses, callbacks) {
   el.querySelector("#open-tax-report")?.addEventListener("click", () => callbacks?.onOpenTaxReport?.());
 }
 
-function donut(cats) {
+export function donut(cats) {
   const total = cats.reduce((s, c) => s + c.total, 0);
   if (!total) return "";
   const size = 180, cx = size / 2, cy = size / 2, r = size * 0.36, sw = size * 0.10;

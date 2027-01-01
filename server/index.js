@@ -93,6 +93,11 @@ app.get("/sw.js", (req, res) => {
   res.type("application/javascript").set("Cache-Control", "no-cache, no-store, must-revalidate")
     .send(SW_SOURCE.replaceAll("__APP_VERSION__", APP_VERSION));
 });
+const INDEX_SOURCE = readFileSync(join(__dirname, "../public/index.html"), "utf8");
+app.get(["/", "/index.html"], (req, res) => {
+  res.type("text/html").set("Cache-Control", "no-cache, no-store, must-revalidate")
+    .send(INDEX_SOURCE.replaceAll("__APP_VERSION__", APP_VERSION));
+});
 app.use(express.static(join(__dirname, "../public"), { dotfiles: "deny" }));
 
 // ─────────────────────────────────────────────

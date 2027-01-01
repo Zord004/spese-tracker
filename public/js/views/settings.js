@@ -1,6 +1,6 @@
 import { formatCurrency, escapeHtml } from "../utils.js";
 import { totalSpent, isExpense } from "../models.js";
-import { expenseCategories } from "../catalog.js";
+import { expenseCategories } from "../constants.js";
 
 // Stato locale: sezione budget-per-categoria aperta o chiusa
 let _catBudgetOpen = false;
@@ -13,6 +13,7 @@ export function renderSettings(container, expenses, cb) {
   const catBudgets = cb.getCatBudgets ? cb.getCatBudgets() : {};
   const catBudgetCount = Object.values(catBudgets).filter(v => v > 0).length;
   const catBudgetOpen = _catBudgetOpen;
+  const ver = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "";
 
   container.innerHTML = `
     <div class="pad"><div class="sec-head"><span class="sec-title">Finanze</span></div></div>
@@ -86,8 +87,8 @@ export function renderSettings(container, expenses, cb) {
     <div class="pad"><div class="sec-head"><span class="sec-title">Informazioni</span></div></div>
     <div class="list-group settings-pad">
       <div class="list-item-main">
-        <div class="list-item-title">Spese · conto personale</div>
-        <div class="list-item-sub" style="margin-top:4px">v9.1 · ${expenses.filter(isExpense).length} spese · ${formatCurrency(totalSpent(expenses))} registrati</div>
+        <div class="list-item-title">Gestore spese</div>
+        <div class="list-item-sub" style="margin-top:4px">v${escapeHtml(ver)} · ${expenses.filter(isExpense).length} spese · ${formatCurrency(totalSpent(expenses))} registrati</div>
       </div>
     </div>
   `;
